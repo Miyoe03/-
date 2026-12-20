@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>이어폰 전용 알람</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        html, body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Clean custom select styling without iOS overflow quirks */
+        .custom-select {
+            width: 100%;
+            min-width: 0;
+            box-sizing: border-box;
+            -webkit-appearance: none;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 0.75rem center;
+            background-size: 1rem;
+            padding-right: 2.25rem;
+        }
+
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+
+        @keyframes alertPulse {
+            0%, 100% {
+                box-shadow: 0 0 0 0 rgba(244, 63, 94, 0.5);
+            }
+            50% {
+                box-shadow: 0 0 0 20px rgba(244, 63, 94, 0);
+            }
+        }
+
+        .alert-pulse {
+            animation: alertPulse 1.25s infinite;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-start px-4 py-6 sm:py-10">
+
+    <main class="w-full max-w-xl space-y-4">
+
+        <!-- Header -->
+        <header class="flex items-center justify-between gap-3 px-1">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-slate-900 border border-slate-700 flex items-center justify-center shrink-0 text-sky-400">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 14v-2a9 9 0 0 1 18 0v2" />
+                        <rect x="2" y="13" width="4" height="7" rx="1.5" />
+                        <rect x="18" y="13" width="4" height="7" rx="1.5" />
+                    </svg>
+                </div>
+                <div class="min-w-0">
+                    <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white truncate">이어폰 전용 알람</h1>
+                    <p class="text-xs text-slate-400 truncate">GitHub Pages 및 iPad Safari 최적화</p>
+                </div>
+            </div>
+            <span id="wakeLockBadge" class="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-900 text-slate-400 border border-slate-700">
+                절전 방지 대기
+            </span>
+        </header>
+
+        <!-- Main Clock & Controls Card -->
+        <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 sm:p-6 shadow-xl space-y-5 box-border">
+
+            <!-- Date, AM/PM Badge, and Centered 24-Hour Clock -->
+            <div class="text-center space-y-2">
+                <p id="dateDisplay" class="text-xs sm:text-sm text-slate-400 font-medium">2026년 12월 20일 일요일</p>
+                <div class="flex flex-col items-center justify-center gap-1.5">
+                    <span id="ampmBadge" class="inline-flex items-center px-3 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                        오후
+                    </span>
+                    <div id="clockDisplay" class="text-5xl sm:text-6xl font-extrabold tracking-tight tabular-nums text-white font-mono leading-none">
+                        21:33:00
+                    </div>
+                </div>
+            </div>
+
+            <!-- Mode Switcher Tabs -->
+            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800" role="tablist">
+                <button id="tabTimeMode" type="button" role="tab" aria-selected="true"
+                    class="py-2.5 rounded-lg text-sm font-semibold bg-sky-500 text-slate-950 transition cursor-pointer">
+                    특정 시간
+                </button>
+                <button id="tabTimerMode" type="button" role="tab" aria-selected="false"
+                    class="py-2.5 rounded-lg text-sm font-semibold text-slate-400 hover:text-slate-200 transition cursor-pointer">
+                    몇 분 뒤
+                </button>
+            </div>
+
+            <!-- Mode 1: Specific Time (3 Custom Selects - No input[type="time"]) -->
+            <div id="timeModePanel" class="space-y-2">
+                <p class="text-xs font-medium text-slate-400">알람 시각</p>
+                <div class="grid grid-cols-3 gap-2">
+                    <select id="periodSelect" aria-label="오전 오후 선택"
+                        class="custom-select h-12 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm sm:text-base font-semibold px-3 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                        <option value="AM" selected>오전</option>
+                        <option value="PM">오후</option>
+                    </select>
+                    <select id="hourSelect" aria-label="시 선택"
+                        class="custom-select h-12 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm sm:text-base font-semibold px-3 tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </select>
+                    <select id="minuteSelect" aria-label="분 선택"
+                        class="custom-select h-12 rounded-xl bg-slate-950 border border-slate-700 text-white text-sm sm:text-base font-semibold px-3 tabular-nums focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    </select>
+                </div>
+            </div>
+
+            <!-- Mode 2: Countdown Timer -->
+            <div id="timerModePanel" class="hidden space-y-2.5">
+                <p class="text-xs font-medium text-slate-400">몇 분 뒤 알람</p>
+                <div class="grid grid-cols-4 gap-2">
+                    <button type="button" data-add-minutes="5"
+                        class="quick-min-btn py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                        +5분
+                    </button>
+                    <button type="button" data-add-minutes="10"
+                        class="quick-min-btn py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                        +10분
+                    </button>
+                    <button type="button" data-add-minutes="30"
+                        class="quick-min-btn py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                        +30분
+                    </button>
+                    <button type="button" data-add-minutes="60"
+                        class="quick-min-btn py-2.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 text-xs sm:text-sm font-semibold transition cursor-pointer">
+                        +1시간
+                    </button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input id="timerMinutesInput" type="number" min="1" max="1440" value="10" inputmode="numeric"
+                        class="w-full h-12 rounded-xl bg-slate-950 border border-slate-700 text-white text-center text-lg font-bold tabular-nums px-4 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    <span class="shrink-0 text-sm font-semibold text-slate-300 pr-1">분 후</span>
+                </div>
+            </div>
+
+            <!-- Active Alarm Countdown Bar -->
+            <div id="activeStatusBar" class="hidden rounded-xl bg-sky-500/10 border border-sky-500/35 px-4 py-2.5 flex items-center justify-between gap-2">
+                <span id="statusDetailText" class="text-xs sm:text-sm font-semibold text-sky-200 truncate">오전 07:00 예약됨</span>
+                <span id="countdownText" class="text-sm font-mono font-bold text-sky-300 tabular-nums shrink-0">--:--:--</span>
+            </div>
+
+            <!-- Primary Action Buttons -->
+            <div class="space-y-2.5 pt-1">
+                <button id="armToggleBtn" type="button"
+                    class="w-full py-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-bold text-base transition cursor-pointer">
+                    알람 예약
+                </button>
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button id="test5SecBtn" type="button"
+                        class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 font-semibold text-sm transition cursor-pointer">
+                        5초 뒤 테스트
+                    </button>
+                    <button id="sleepModeBtn" type="button"
+                        class="py-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-sm transition cursor-pointer">
+                        수면 모드
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Audio & Earphone Settings Card -->
+        <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <h2 class="text-sm font-bold text-white">오디오 및 이어폰 설정</h2>
+                <button id="earphoneTestBtn" type="button"
+                    class="px-3.5 py-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 text-xs font-semibold transition cursor-pointer">
+                    이어폰 테스트
+                </button>
+            </div>
+
+            <!-- Output Device Selector -->
+            <div class="space-y-1.5">
+                <label for="audioOutputSelect" class="block text-xs font-medium text-slate-400">출력 장치 선택</label>
+                <select id="audioOutputSelect"
+                    class="custom-select h-11 rounded-xl bg-slate-950 border border-slate-700 text-slate-200 text-sm px-3 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                    <option value="">기본 시스템 출력 장치</option>
+                </select>
+                <p id="sinkSupportNote" class="text-[11px] leading-relaxed text-slate-400">
+                    iOS 및 Safari에서는 출력 장치 목록이 제한될 수 있으며, 연결된 이어폰으로 자동 출력됩니다.
+                </p>
+            </div>
+
+            <!-- Custom Audio Upload -->
+            <div class="space-y-2 pt-3 border-t border-slate-800">
+                <p class="text-xs text-slate-400">
+                    원하는 오디오 파일(.mp3, .wav, .m4a)을 업로드하면 반복 재생됩니다. 파일이 없으면 강한 듀얼톤 전자음이 울립니다.
+                </p>
+                <div class="flex items-center gap-2">
+                    <label for="audioFileInput"
+                        class="flex-1 text-center py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-dashed border-slate-600 text-slate-200 text-xs sm:text-sm font-medium cursor-pointer transition">
+                        오디오 파일 선택
+                    </label>
+                    <input id="audioFileInput" type="file" accept=".mp3,.wav,.m4a,audio/*" class="hidden">
+                    <button id="clearAudioBtn" type="button"
+                        class="hidden py-2.5 px-3.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-semibold cursor-pointer transition">
+                        삭제
+                    </button>
+                </div>
+                <p id="audioFileName" class="text-xs text-sky-400 font-medium truncate">기본음: 듀얼톤 전자음 (무한 반복)</p>
+            </div>
+        </section>
+
+        <!-- Dismissal Mission Settings Card -->
+        <section class="bg-slate-900/95 border border-slate-800 rounded-2xl p-5 shadow-xl space-y-3.5">
+            <h2 class="text-sm font-bold text-white">알람 해제 미션</h2>
+            <div class="grid grid-cols-1 gap-2" role="radiogroup" aria-label="알람 해제 미션 선택">
+                <button type="button" data-mission="code"
+                    class="mission-option-btn w-full text-left px-4 py-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 text-sm font-medium transition cursor-pointer flex items-center justify-between">
+                    <span>랜덤 코드 입력 (6자리)</span>
+                    <span class="mission-dot w-4 h-4 rounded-full border-2 border-slate-600 shrink-0"></span>
+                </button>
+                <button type="button" data-mission="tap"
+                    class="mission-option-btn w-full text-left px-4 py-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 text-sm font-medium transition cursor-pointer flex items-center justify-between">
+                    <span>15번 빠르게 연타하기</span>
+                    <span class="mission-dot w-4 h-4 rounded-full border-2 border-slate-600 shrink-0"></span>
+                </button>
+                <button type="button" data-mission="random"
+                    class="mission-option-btn w-full text-left px-4 py-3 rounded-xl border border-sky-500 bg-sky-500/10 text-sky-200 text-sm font-semibold transition cursor-pointer flex items-center justify-between">
+                    <span>랜덤 (코드 또는 연타)</span>
+                    <span class="mission-dot w-4 h-4 rounded-full border-2 border-sky-400 bg-sky-400 shrink-0"></span>
+                </button>
+            </div>
+        </section>
+
+        <footer class="text-center text-[11px] text-slate-500 pb-4 leading-relaxed">
+            예약 시 iOS Safari 탭 종료를 완화하는 무음 오디오 루프와 절전 방지가 자동 활성화됩니다.<br>
+            수면 중에는 화면 밝기를 최하로 낮추고 충전기를 연결해 두는 것을 권장합니다.
+        </footer>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toastBar" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 border border-sky-500/50 text-sky-200 text-xs sm:text-sm font-semibold shadow-2xl max-w-[92vw] truncate">
+    </div>
+
+    <!-- Sleep Mode Overlay (#000000) - STRICTLY HIDDEN BY DEFAULT -->
+    <div id="sleepOverlay" style="display: none;"
+        class="fixed inset-0 z-40 bg-black flex-col items-center justify-center p-6 text-center select-none touch-manipulation">
+        <p id="sleepClock" class="text-6xl sm:text-8xl font-mono font-bold tabular-nums tracking-tight text-white/25">21:33</p>
+        <p id="sleepSubInfo" class="mt-3 text-sm font-medium text-sky-300/35">예약된 알람 없음</p>
+        <p class="mt-3 text-xs text-white/20">화면을 두 번 탭하거나 아래 버튼을 누르면 복귀합니다</p>
+        <button id="exitSleepBtn" type="button"
+            class="fixed bottom-9 left-1/2 -translate-x-1/2 px-6 py-3 rounded-full bg-white/5 hover:bg-white/10 border border-white/15 text-white/45 text-sm font-semibold cursor-pointer">
+            수면 모드 종료
+        </button>
+    </div>
+
+    <!-- Alarm Ringing Overlay - STRICTLY HIDDEN BY DEFAULT -->
+    <div id="alarmOverlay" style="display: none;"
+        class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex-col items-center justify-center p-5">
+        <div class="w-full max-w-md bg-slate-900 border-2 border-rose-500 rounded-3xl p-6 sm:p-7 text-center alert-pulse space-y-5">
+            <div class="space-y-1.5">
+                <p class="text-xs font-bold uppercase tracking-widest text-rose-400">알람 작동 중</p>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white">해제 미션을 완료하세요</h2>
+                <p class="text-xs text-slate-400">미션을 완료하기 전까지 소리가 멈추지 않습니다.</p>
+            </div>
+
+            <!-- Code Mission Panel -->
+            <div id="codeMissionPanel" class="hidden space-y-3.5">
+                <p class="text-xs font-medium text-slate-300">아래 6자리 영문/숫자 코드를 입력하세요</p>
+                <div id="missionCodeValue" class="text-3xl font-mono font-extrabold tracking-[0.25em] text-amber-300 bg-slate-950 border border-slate-700 rounded-xl py-3.5 select-none">
+                    A7K9M2
+                </div>
+                <input id="missionCodeInput" type="text" autocomplete="off" autocapitalize="characters" placeholder="코드 6자리 입력"
+                    class="w-full h-12 rounded-xl bg-slate-950 border border-slate-700 text-white text-center text-xl font-mono font-bold uppercase tracking-widest px-4 focus:outline-none focus:ring-2 focus:ring-sky-500">
+                <button id="missionCodeSubmitBtn" type="button"
+                    class="w-full py-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-sm cursor-pointer transition">
+                    확인 및 알람 해제
+                </button>
+                <p id="missionCodeError" class="text-xs font-semibold text-rose-400 min-h-[16px]"></p>
+            </div>
+
+            <!-- Tap Mission Panel -->
+            <div id="tapMissionPanel" class="hidden space-y-3.5">
+                <p id="missionTapCounter" class="text-lg font-bold text-sky-300 tabular-nums">남은 횟수: 15회</p>
+                <button id="missionTapBtn" type="button"
+                    class="w-full py-10 rounded-2xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-extrabold text-xl transition select-none cursor-pointer">
+                    여기를 빠르게 연타하세요
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // Audio & Keep-Alive State
+            let audioCtx = null;
+            let silentSource = null;
+            let silentGain = null;
+            let isSilentLoopRunning = false;
+            let sirenTimer = null;
+            const customAudioEl = new Audio();
+            customAudioEl.loop = true;
+            customAudioEl.preload = 'auto';
+            let customAudioUrl = null;
+            let selectedSinkId = '';
+            let wakeLockSentinel = null;
+
+            // Alarm & UI State
+            let mode = 'time'; // 'time' | 'timer'
+            let selectedMission = 'random'; // 'code' | 'tap' | 'random'
+            let isArmed = false;
+            let targetTimestamp = null;
+            let testAlarmTimeout = null;
+            let isAlarmRinging = false;
+            let isSleepMode = false;
+            let lastSleepTap = 0;
+
+            // Mission Runtime State
+            let activeMission = 'code';
+            let targetCode = '';
+            let remainingTaps = 15;
+
+            // DOM References
+            const wakeLockBadge = document.getElementById('wakeLockBadge');
+            const dateDisplay = document.getElementById('dateDisplay');
+            const ampmBadge = document.getElementById('ampmBadge');
+            const clockDisplay = document.getElementById('clockDisplay');
+
+            const tabTimeMode = document.getElementById('tabTimeMode');
+            const tabTimerMode = document.getElementById('tabTimerMode');
+            const timeModePanel = document.getElementById('timeModePanel');
+            const timerModePanel = document.getElementById('timerModePanel');
+
+            const periodSelect = document.getElementById('periodSelect');
+            const hourSelect = document.getElementById('hourSelect');
+            const minuteSelect = document.getElementById('minuteSelect');
+            const timerMinutesInput = document.getElementById('timerMinutesInput');
+
+            const activeStatusBar = document.getElementById('activeStatusBar');
+            const statusDetailText = document.getElementById('statusDetailText');
+            const countdownText = document.getElementById('countdownText');
+
+            const armToggleBtn = document.getElementById('armToggleBtn');
+            const test5SecBtn = document.getElementById('test5SecBtn');
+            const sleepModeBtn = document.getElementById('sleepModeBtn');
+
+            const earphoneTestBtn = document.getElementById('earphoneTestBtn');
+            const audioOutputSelect = document.getElementById('audioOutputSelect');
+            const sinkSupportNote = document.getElementById('sinkSupportNote');
+            const audioFileInput = document.getElementById('audioFileInput');
+            const clearAudioBtn = document.getElementById('clearAudioBtn');
+            const audioFileName = document.getElementById('audioFileName');
+
+            const missionOptionButtons = document.querySelectorAll('.mission-option-btn');
+            const toastBar = document.getElementById('toastBar');
+
+            const sleepOverlay = document.getElementById('sleepOverlay');
+            const sleepClock = document.getElementById('sleepClock');
+            const sleepSubInfo = document.getElementById('sleepSubInfo');
+            const exitSleepBtn = document.getElementById('exitSleepBtn');
+
+            const alarmOverlay = document.getElementById('alarmOverlay');
+            const codeMissionPanel = document.getElementById('codeMissionPanel');
+            const missionCodeValue = document.getElementById('missionCodeValue');
+            const missionCodeInput = document.getElementById('missionCodeInput');
+            const missionCodeSubmitBtn = document.getElementById('missionCodeSubmitBtn');
+            const missionCodeError = document.getElementById('missionCodeError');
+
+            const tapMissionPanel = document.getElementById('tapMissionPanel');
+            const missionTapCounter = document.getElementById('missionTapCounter');
+            const missionTapBtn = document.getElementById('missionTapBtn');
+
+            // Populate Hour (1시 ~ 12시) and Minute (00분 ~ 59분) Selects, defaulting to 오전 7:00
+            function initTimeSelects() {
+                for (let h = 1; h <= 12; h++) {
+                    const opt = document.createElement('option');
+                    opt.value = String(h);
+                    opt.textContent = h + '시';
+                    if (h === 7) opt.selected = true;
+                    hourSelect.appendChild(opt);
+                }
+                for (let m = 0; m < 60; m++) {
+                    const opt = document.createElement('option');
+                    opt.value = String(m);
+                    opt.textContent = String(m).padStart(2, '0') + '분';
+                    if (m === 0) opt.selected = true;
+                    minuteSelect.appendChild(opt);
+                }
+                periodSelect.value = 'AM';
+            }
+
+            // Toast Notification Helper
+            let toastTimer = null;
+            function showToast(message) {
+                toastBar.textContent = message;
+                toastBar.classList.remove('hidden');
+                clearTimeout(toastTimer);
+                toastTimer = setTimeout(function () {
+                    toastBar.classList.add('hidden');
+                }, 2600);
+            }
+
+            // AudioContext Unlock on First User Interaction
+            function ensureAudioContext() {
+                try {
+                    if (!audioCtx) {
+                        const Ctx = window.AudioContext || window.webkitAudioContext;
+                        if (!Ctx) return null;
+                        audioCtx = new Ctx();
+                    }
+                    if (audioCtx.state === 'suspended') {
+                        audioCtx.resume().catch(function () {});
+                    }
+                    const buffer = audioCtx.createBuffer(1, 1, 22050);
+                    const src = audioCtx.createBufferSource();
+                    src.buffer = buffer;
+                    src.connect(audioCtx.destination);
+                    src.start(0);
+                    return audioCtx;
+                } catch (err) {
+                    return null;
+                }
+            }
+
+            function unlockAudioOnce() {
+                ensureAudioContext();
+                document.removeEventListener('touchstart', unlockAudioOnce);
+                document.removeEventListener('click', unlockAudioOnce);
+            }
+            document.addEventListener('touchstart', unlockAudioOnce, { passive: true });
+            document.addEventListener('click', unlockAudioOnce, { passive: true });
+
+            // Silent Keep-Alive Audio Loop for iOS Safari
+            function startSilentLoop() {
+                const ctx = ensureAudioContext();
+                if (!ctx || isSilentLoopRunning) return;
+                try {
+                    const sr = ctx.sampleRate;
+                    const buffer = ctx.createBuffer(1, sr * 2, sr);
+                    const data = buffer.getChannelData(0);
+                    for (let i = 0; i < data.length; i++) {
+                        data[i] = (i % 2 === 0 ? 1 : -1) * 0.00001;
+                    }
+                    silentSource = ctx.createBufferSource();
+                    silentSource.buffer = buffer;
+                    silentSource.loop = true;
+
+                    silentGain = ctx.createGain();
+                    silentGain.gain.value = 0.005;
+
+                    silentSource.connect(silentGain);
+                    silentGain.connect(ctx.destination);
+                    silentSource.start(0);
+                    isSilentLoopRunning = true;
+                } catch (err) {
+                    isSilentLoopRunning = false;
+                }
+            }
+
+            function stopSilentLoop() {
+                if (silentSource) {
+                    try {
+                        silentSource.stop();
+                        silentSource.disconnect();
+                    } catch (err) {}
+                    silentSource = null;
+                }
+                if (silentGain) {
+                    try { silentGain.disconnect(); } catch (err) {}
+                    silentGain = null;
+                }
+                isSilentLoopRunning = false;
+            }
+
+            // Wake Lock API
+            async function requestWakeLock() {
+                if (!('wakeLock' in navigator)) {
+                    wakeLockBadge.textContent = '절전 방지 대기';
+                    return;
+                }
+                try {
+                    if (wakeLockSentinel) return;
+                    wakeLockSentinel = await navigator.wakeLock.request('screen');
+                    wakeLockBadge.textContent = '절전 방지 활성';
+                    wakeLockBadge.className = 'shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35';
+                    wakeLockSentinel.addEventListener('release', function () {
+                        wakeLockSentinel = null;
+                        wakeLockBadge.textContent = '절전 방지 대기';
+                        wakeLockBadge.className = 'shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full bg-slate-900 text-slate-400 border border-slate-700';
+                    });
+                } catch (err) {
+                    wakeLockBadge.textContent = '절전 방지 대기';
+                }
+            }
+
+            async function releaseWakeLock() {
+                if (wakeLockSentinel) {
+                    try { await wakeLockSentinel.release(); } catch (err) {}
+                    wakeLockSentinel = null;
+                }
+            }
+
+            document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'visible' && (isArmed || isSleepMode)) {
+                    requestWakeLock();
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        audioCtx.resume().catch(function () {});
+                    }
+                }
+            });
+
+            // Audio Output Device Selection (setSinkId)
+            async function populateAudioOutputs() {
+                const supportsSink = typeof customAudioEl.setSinkId === 'function' &&
+                    navigator.mediaDevices &&
+                    typeof navigator.mediaDevices.enumerateDevices === 'function';
+
+                if (!supportsSink) {
+                    sinkSupportNote.textContent = 'iOS 및 Safari에서는 출력 장치 목록이 제한될 수 있으며, 연결된 이어폰으로 자동 출력됩니다.';
+                    return;
+                }
+
+                try {
+                    const devices = await navigator.mediaDevices.enumerateDevices();
+                    const outputs = devices.filter(function (d) { return d.kind === 'audiooutput'; });
+                    if (outputs.length === 0) return;
+
+                    const prev = audioOutputSelect.value;
+                    audioOutputSelect.innerHTML = '';
+                    outputs.forEach(function (device, idx) {
+                        const opt = document.createElement('option');
+                        opt.value = device.deviceId;
+                        opt.textContent = device.label || ('출력 장치 ' + (idx + 1));
+                        audioOutputSelect.appendChild(opt);
+                    });
+                    if (prev) audioOutputSelect.value = prev;
+                } catch (err) {
+                    sinkSupportNote.textContent = 'iOS 및 Safari에서는 출력 장치 목록이 제한될 수 있으며, 연결된 이어폰으로 자동 출력됩니다.';
+                }
+            }
+
+            audioOutputSelect.addEventListener('change', async function () {
+                selectedSinkId = audioOutputSelect.value;
+                if (typeof customAudioEl.setSinkId === 'function' && selectedSinkId) {
+                    try {
+                        await customAudioEl.setSinkId(selectedSinkId);
+                        showToast('오디오 출력 장치가 변경되었습니다.');
+                    } catch (err) {
+                        showToast('선택한 출력 장치로 전환할 수 없습니다.');
+                    }
+                }
+            });
+
+            // Earphone Test Sound
+            earphoneTestBtn.addEventListener('click', function () {
+                const ctx = ensureAudioContext();
+                if (!ctx) {
+                    showToast('오디오를 시작할 수 없습니다.');
+                    return;
+                }
+                const now = ctx.currentTime;
+                [880, 1320].forEach(function (freq, idx) {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+                    gain.gain.setValueAtTime(0.22, now + idx * 0.16);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.15);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now + idx * 0.16);
+                    osc.stop(now + idx * 0.16 + 0.16);
+                });
+                if (customAudioEl.src) {
+                    customAudioEl.play().then(function () {
+                        setTimeout(function () {
+                            if (!isAlarmRinging) {
+                                customAudioEl.pause();
+                                customAudioEl.currentTime = 0;
+                            }
+                        }, 650);
+                    }).catch(function () {});
+                }
+                populateAudioOutputs();
+                showToast('이어폰 테스트 음을 재생했습니다.');
+            });
+
+            // Custom Audio File Upload
+            audioFileInput.addEventListener('change', function (e) {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                if (customAudioUrl) {
+                    URL.revokeObjectURL(customAudioUrl);
+                }
+                customAudioUrl = URL.createObjectURL(file);
+                customAudioEl.src = customAudioUrl;
+                customAudioEl.load();
+                if (selectedSinkId && typeof customAudioEl.setSinkId === 'function') {
+                    customAudioEl.setSinkId(selectedSinkId).catch(function () {});
+                }
+                audioFileName.textContent = '사용자 파일: ' + file.name;
+                clearAudioBtn.classList.remove('hidden');
+                showToast('오디오 파일이 등록되었습니다.');
+            });
+
+            clearAudioBtn.addEventListener('click', function () {
+                customAudioEl.pause();
+                customAudioEl.removeAttribute('src');
+                if (customAudioUrl) {
+                    URL.revokeObjectURL(customAudioUrl);
+                    customAudioUrl = null;
+                }
+                audioFileInput.value = '';
+                audioFileName.textContent = '기본음: 듀얼톤 전자음 (무한 반복)';
+                clearAudioBtn.classList.add('hidden');
+                showToast('기본 전자음으로 되돌렸습니다.');
+            });
+
+            // Mode Tabs Switching
+            function setMode(nextMode) {
+                mode = nextMode;
+                const isTime = mode === 'time';
+                tabTimeMode.setAttribute('aria-selected', String(isTime));
+                tabTimerMode.setAttribute('aria-selected', String(!isTime));
+
+                tabTimeMode.className = isTime
+                    ? 'py-2.5 rounded-lg text-sm font-semibold bg-sky-500 text-slate-950 transition cursor-pointer'
+                    : 'py-2.5 rounded-lg text-sm font-semibold text-slate-400 hover:text-slate-200 transition cursor-pointer';
+                tabTimerMode.className = !isTime
+                    ? 'py-2.5 rounded-lg text-sm font-semibold bg-sky-500 text-slate-950 transition cursor-pointer'
+                    : 'py-2.5 rounded-lg text-sm font-semibold text-slate-400 hover:text-slate-200 transition cursor-pointer';
+
+                timeModePanel.classList.toggle('hidden', !isTime);
+                timerModePanel.classList.toggle('hidden', isTime);
+            }
+
+            tabTimeMode.addEventListener('click', function () { setMode('time'); });
+            tabTimerMode.addEventListener('click', function () { setMode('timer'); });
+
+            // Quick Timer Preset Buttons
+            document.querySelectorAll('.quick-min-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    const addMin = parseInt(btn.getAttribute('data-add-minutes'), 10) || 5;
+                    const current = parseInt(timerMinutesInput.value, 10) || 0;
+                    timerMinutesInput.value = String(Math.min(1440, current + addMin));
+                });
+            });
+
+            // Mission Option Selector
+            missionOptionButtons.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    selectedMission = btn.getAttribute('data-mission') || 'random';
+                    missionOptionButtons.forEach(function (b) {
+                        const active = b.getAttribute('data-mission') === selectedMission;
+                        b.className = active
+                            ? 'mission-option-btn w-full text-left px-4 py-3 rounded-xl border border-sky-500 bg-sky-500/10 text-sky-200 text-sm font-semibold transition cursor-pointer flex items-center justify-between'
+                            : 'mission-option-btn w-full text-left px-4 py-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 text-sm font-medium transition cursor-pointer flex items-center justify-between';
+                        const dot = b.querySelector('.mission-dot');
+                        if (dot) {
+                            dot.className = active
+                                ? 'mission-dot w-4 h-4 rounded-full border-2 border-sky-400 bg-sky-400 shrink-0'
+                                : 'mission-dot w-4 h-4 rounded-full border-2 border-slate-600 shrink-0';
+                        }
+                    });
+                });
+            });
+
+            // Calculate Target Timestamp
+            function computeTargetTimestamp() {
+                const now = new Date();
+                if (mode === 'timer') {
+                    const mins = Math.max(1, Math.min(1440, parseInt(timerMinutesInput.value, 10) || 1));
+                    timerMinutesInput.value = String(mins);
+                    return now.getTime() + mins * 60000;
+                }
+                const period = periodSelect.value;
+                let hour12 = parseInt(hourSelect.value, 10) || 7;
+                const minute = parseInt(minuteSelect.value, 10) || 0;
+                let hour24 = hour12 % 12;
+                if (period === 'PM') hour24 += 12;
+
+                const target = new Date(now);
+                target.setHours(hour24, minute, 0, 0);
+                if (target.getTime() <= now.getTime()) {
+                    target.setDate(target.getDate() + 1);
+                }
+                return target.getTime();
+            }
+
+            function formatKoreanTime(ts) {
+                const d = new Date(ts);
+                const h24 = d.getHours();
+                const period = h24 >= 12 ? '오후' : '오전';
+                const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+                const mm = String(d.getMinutes()).padStart(2, '0');
+                return period + ' ' + h12 + ':' + mm;
+            }
+
+            function formatDuration(ms) {
+                const totalSec = Math.max(0, Math.floor(ms / 1000));
+                const h = String(Math.floor(totalSec / 3600)).padStart(2, '0');
+                const m = String(Math.floor((totalSec % 3600) / 60)).padStart(2, '0');
+                const s = String(totalSec % 60).padStart(2, '0');
+                return h + ':' + m + ':' + s;
+            }
+
+            function syncArmUI() {
+                if (isArmed) {
+                    armToggleBtn.textContent = '알람 취소';
+                    armToggleBtn.className = 'w-full py-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-[0.99] text-white font-bold text-base transition cursor-pointer';
+                    activeStatusBar.classList.remove('hidden');
+                    periodSelect.disabled = true;
+                    hourSelect.disabled = true;
+                    minuteSelect.disabled = true;
+                    timerMinutesInput.disabled = true;
+                } else {
+                    armToggleBtn.textContent = '알람 예약';
+                    armToggleBtn.className = 'w-full py-3.5 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-[0.99] text-slate-950 font-bold text-base transition cursor-pointer';
+                    activeStatusBar.classList.add('hidden');
+                    periodSelect.disabled = false;
+                    hourSelect.disabled = false;
+                    minuteSelect.disabled = false;
+                    timerMinutesInput.disabled = false;
+                }
+            }
+
+            armToggleBtn.addEventListener('click', function () {
+                if (!isArmed) {
+                    targetTimestamp = computeTargetTimestamp();
+                    isArmed = true;
+                    startSilentLoop();
+                    requestWakeLock();
+                    syncArmUI();
+                    const label = formatKoreanTime(targetTimestamp);
+                    statusDetailText.textContent = label + ' 예약됨';
+                    showToast(label + '에 알람이 예약되었습니다.');
+                } else {
+                    isArmed = false;
+                    targetTimestamp = null;
+                    syncArmUI();
+                    if (!isSleepMode) {
+                        stopSilentLoop();
+                        releaseWakeLock();
+                    }
+                    showToast('알람 예약이 취소되었습니다.');
+                }
+            });
+
+            // Sleep Mode Overlay Controls
+            function openSleepMode() {
+                isSleepMode = true;
+                startSilentLoop();
+                requestWakeLock();
+                sleepOverlay.style.display = 'flex';
+                tickClock();
+            }
+
+            function closeSleepMode() {
+                isSleepMode = false;
+                sleepOverlay.style.display = 'none';
+                if (!isArmed) {
+                    stopSilentLoop();
+                    releaseWakeLock();
+                }
+            }
+
+            sleepModeBtn.addEventListener('click', openSleepMode);
+            exitSleepBtn.addEventListener('click', closeSleepMode);
+            sleepOverlay.addEventListener('click', function (e) {
+                if (e.target === exitSleepBtn) return;
+                const now = Date.now();
+                if (now - lastSleepTap < 360) {
+                    closeSleepMode();
+                }
+                lastSleepTap = now;
+            });
+
+            // Loud Dual-Tone Siren Fallback
+            function startDualToneSiren() {
+                const ctx = ensureAudioContext();
+                if (!ctx) return;
+                stopDualToneSiren();
+                let high = false;
+                const pulse = function () {
+                    if (!audioCtx) return;
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(high ? 1560 : 1040, now);
+                    gain.gain.setValueAtTime(0.38, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.24);
+                    high = !high;
+                };
+                pulse();
+                sirenTimer = setInterval(pulse, 260);
+            }
+
+            function stopDualToneSiren() {
+                if (sirenTimer) {
+                    clearInterval(sirenTimer);
+                    sirenTimer = null;
+                }
+            }
+
+            function stopAlarmAudio() {
+                stopDualToneSiren();
+                customAudioEl.pause();
+                customAudioEl.currentTime = 0;
+            }
+
+            // Alarm Trigger & Missions
+            function generateRandomCode() {
+                const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                let out = '';
+                for (let i = 0; i < 6; i++) {
+                    out += chars.charAt(Math.floor(Math.random() * chars.length));
+                }
+                return out;
+            }
+
+            function triggerAlarm() {
+                if (isAlarmRinging) return;
+                isAlarmRinging = true;
+                isArmed = false;
+                targetTimestamp = null;
+                syncArmUI();
+
+                if (isSleepMode) {
+                    closeSleepMode();
+                }
+
+                alarmOverlay.style.display = 'flex';
+
+                if (customAudioEl.src) {
+                    customAudioEl.currentTime = 0;
+                    customAudioEl.play().catch(function () {
+                        startDualToneSiren();
+                    });
+                } else {
+                    startDualToneSiren();
+                }
+
+                if (selectedMission === 'random') {
+                    activeMission = Math.random() < 0.5 ? 'code' : 'tap';
+                } else {
+                    activeMission = selectedMission;
+                }
+
+                codeMissionPanel.classList.add('hidden');
+                tapMissionPanel.classList.add('hidden');
+
+                if (activeMission === 'code') {
+                    targetCode = generateRandomCode();
+                    missionCodeValue.textContent = targetCode;
+                    missionCodeInput.value = '';
+                    missionCodeError.textContent = '';
+                    codeMissionPanel.classList.remove('hidden');
+                    setTimeout(function () { missionCodeInput.focus(); }, 60);
+                } else {
+                    remainingTaps = 15;
+                    missionTapCounter.textContent = '남은 횟수: 15회';
+                    tapMissionPanel.classList.remove('hidden');
+                }
+            }
+
+            function completeAlarmMission() {
+                isAlarmRinging = false;
+                stopAlarmAudio();
+                alarmOverlay.style.display = 'none';
+                stopSilentLoop();
+                releaseWakeLock();
+                showToast('미션을 완료하여 알람이 해제되었습니다.');
+            }
+
+            function verifyCodeMission() {
+                const typed = missionCodeInput.value.trim().toUpperCase();
+                if (typed === targetCode) {
+                    completeAlarmMission();
+                } else {
+                    missionCodeError.textContent = '코드가 일치하지 않습니다. 다시 입력해 주세요.';
+                    missionCodeInput.focus();
+                }
+            }
+
+            missionCodeSubmitBtn.addEventListener('click', verifyCodeMission);
+            missionCodeInput.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') verifyCodeMission();
+            });
+
+            missionTapBtn.addEventListener('click', function () {
+                remainingTaps -= 1;
+                if (remainingTaps <= 0) {
+                    completeAlarmMission();
+                } else {
+                    missionTapCounter.textContent = '남은 횟수: ' + remainingTaps + '회';
+                }
+            });
+
+            // 5-Second Test Button
+            test5SecBtn.addEventListener('click', function () {
+                ensureAudioContext();
+                clearTimeout(testAlarmTimeout);
+                showToast('5초 뒤에 테스트 알람이 울립니다.');
+                testAlarmTimeout = setTimeout(function () {
+                    triggerAlarm();
+                }, 5000);
+            });
+
+            // Main Clock Loop
+            function tickClock() {
+                const now = new Date();
+                const weekdays = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+                dateDisplay.textContent = now.getFullYear() + '년 ' + (now.getMonth() + 1) + '월 ' + now.getDate() + '일 ' + weekdays[now.getDay()];
+
+                const h24 = now.getHours();
+                ampmBadge.textContent = h24 >= 12 ? '오후' : '오전';
+                const hh = String(h24).padStart(2, '0');
+                const mm = String(now.getMinutes()).padStart(2, '0');
+                const ss = String(now.getSeconds()).padStart(2, '0');
+                clockDisplay.textContent = hh + ':' + mm + ':' + ss;
+
+                if (isArmed && targetTimestamp) {
+                    const diff = targetTimestamp - now.getTime();
+                    countdownText.textContent = formatDuration(diff);
+                    if (diff <= 0) {
+                        triggerAlarm();
+                    }
+                }
+
+                if (isSleepMode) {
+                    sleepClock.textContent = hh + ':' + mm;
+                    if (isArmed && targetTimestamp) {
+                        sleepSubInfo.textContent = formatKoreanTime(targetTimestamp) + ' 예정 (' + formatDuration(targetTimestamp - now.getTime()) + ')';
+                    } else {
+                        sleepSubInfo.textContent = '예약된 알람 없음';
+                    }
+                }
+            }
+
+            // Initialize App
+            initTimeSelects();
+            tickClock();
+            setInterval(tickClock, 1000);
+            populateAudioOutputs();
+            if (navigator.mediaDevices && typeof navigator.mediaDevices.addEventListener === 'function') {
+                navigator.mediaDevices.addEventListener('devicechange', populateAudioOutputs);
+            }
+        })();
+    </script>
+</body>
+</html>
