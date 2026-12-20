@@ -84,7 +84,7 @@
                         오후
                     </span>
                     <div id="clockDisplay" class="text-5xl sm:text-6xl font-extrabold tracking-tight tabular-nums text-white font-mono leading-none">
-                        21:33:00
+                        21:42:00
                     </div>
                 </div>
             </div>
@@ -195,22 +195,27 @@
             </div>
 
             <!-- Custom Audio Upload -->
-            <div class="space-y-2 pt-3 border-t border-slate-800">
+            <div class="space-y-2.5 pt-3 border-t border-slate-800">
                 <p class="text-xs text-slate-400">
                     원하는 오디오 파일(.mp3, .wav, .m4a)을 업로드하면 반복 재생됩니다. 파일이 없으면 강한 듀얼톤 전자음이 울립니다.
                 </p>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                     <label for="audioFileInput"
-                        class="flex-1 text-center py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-dashed border-slate-600 text-slate-200 text-xs sm:text-sm font-medium cursor-pointer transition">
+                        class="flex-1 min-w-[140px] text-center py-2.5 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-dashed border-slate-600 text-slate-200 text-xs sm:text-sm font-medium cursor-pointer transition">
                         오디오 파일 선택
                     </label>
                     <input id="audioFileInput" type="file" accept=".mp3,.wav,.m4a,audio/*" class="hidden">
+                    <button id="previewAudioBtn" type="button" disabled
+                        class="py-2.5 px-3.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-500 text-xs font-semibold transition disabled:cursor-not-allowed cursor-pointer">
+                        미리 듣기
+                    </button>
                     <button id="clearAudioBtn" type="button"
                         class="hidden py-2.5 px-3.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-xs font-semibold cursor-pointer transition">
                         삭제
                     </button>
                 </div>
                 <p id="audioFileName" class="text-xs text-sky-400 font-medium truncate">기본음: 듀얼톤 전자음 (무한 반복)</p>
+                <p id="audioStatusMessage" class="text-[11px] text-slate-400 min-h-[16px]"></p>
             </div>
         </section>
 
@@ -220,17 +225,17 @@
             <div class="grid grid-cols-1 gap-2" role="radiogroup" aria-label="알람 해제 미션 선택">
                 <button type="button" data-mission="code"
                     class="mission-option-btn w-full text-left px-4 py-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 text-sm font-medium transition cursor-pointer flex items-center justify-between">
-                    <span>랜덤 코드 입력 (6자리)</span>
+                    <span>코드 입력 (6자리 영문/숫자)</span>
                     <span class="mission-dot w-4 h-4 rounded-full border-2 border-slate-600 shrink-0"></span>
                 </button>
                 <button type="button" data-mission="tap"
                     class="mission-option-btn w-full text-left px-4 py-3 rounded-xl border border-slate-700 bg-slate-950 text-slate-300 text-sm font-medium transition cursor-pointer flex items-center justify-between">
-                    <span>15번 빠르게 연타하기</span>
+                    <span>15번 연타</span>
                     <span class="mission-dot w-4 h-4 rounded-full border-2 border-slate-600 shrink-0"></span>
                 </button>
                 <button type="button" data-mission="random"
                     class="mission-option-btn w-full text-left px-4 py-3 rounded-xl border border-sky-500 bg-sky-500/10 text-sky-200 text-sm font-semibold transition cursor-pointer flex items-center justify-between">
-                    <span>랜덤 (코드 또는 연타)</span>
+                    <span>랜덤 (코드 입력 또는 15번 연타)</span>
                     <span class="mission-dot w-4 h-4 rounded-full border-2 border-sky-400 bg-sky-400 shrink-0"></span>
                 </button>
             </div>
@@ -249,7 +254,7 @@
     <!-- Sleep Mode Overlay (#000000) - STRICTLY HIDDEN BY DEFAULT -->
     <div id="sleepOverlay" style="display: none;"
         class="fixed inset-0 z-40 bg-black flex-col items-center justify-center p-6 text-center select-none touch-manipulation">
-        <p id="sleepClock" class="text-6xl sm:text-8xl font-mono font-bold tabular-nums tracking-tight text-white/25">21:33</p>
+        <p id="sleepClock" class="text-6xl sm:text-8xl font-mono font-bold tabular-nums tracking-tight text-white/25">21:42</p>
         <p id="sleepSubInfo" class="mt-3 text-sm font-medium text-sky-300/35">예약된 알람 없음</p>
         <p class="mt-3 text-xs text-white/20">화면을 두 번 탭하거나 아래 버튼을 누르면 복귀합니다</p>
         <button id="exitSleepBtn" type="button"
@@ -265,7 +270,7 @@
             <div class="space-y-1.5">
                 <p class="text-xs font-bold uppercase tracking-widest text-rose-400">알람 작동 중</p>
                 <h2 class="text-2xl sm:text-3xl font-extrabold text-white">해제 미션을 완료하세요</h2>
-                <p class="text-xs text-slate-400">미션을 완료하기 전까지 소리가 멈추지 않습니다.</p>
+                <p id="alarmAudioSourceLabel" class="text-xs text-slate-400">미션을 완료하기 전까지 소리가 멈추지 않습니다.</p>
             </div>
 
             <!-- Code Mission Panel -->
@@ -291,6 +296,11 @@
                     여기를 빠르게 연타하세요
                 </button>
             </div>
+
+            <button id="stopAlarmFallbackBtn" type="button"
+                class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 text-xs font-semibold cursor-pointer transition">
+                소리만 즉시 끄기 (미션 유지)
+            </button>
         </div>
     </div>
 
@@ -304,10 +314,16 @@
             let silentGain = null;
             let isSilentLoopRunning = false;
             let sirenTimer = null;
+
             const customAudioEl = new Audio();
             customAudioEl.loop = true;
             customAudioEl.preload = 'auto';
+            customAudioEl.playsInline = true;
+
             let customAudioUrl = null;
+            let customAudioName = '';
+            let isCustomAudioUnlocked = false;
+            let isPreviewPlaying = false;
             let selectedSinkId = '';
             let wakeLockSentinel = null;
 
@@ -354,8 +370,10 @@
             const audioOutputSelect = document.getElementById('audioOutputSelect');
             const sinkSupportNote = document.getElementById('sinkSupportNote');
             const audioFileInput = document.getElementById('audioFileInput');
+            const previewAudioBtn = document.getElementById('previewAudioBtn');
             const clearAudioBtn = document.getElementById('clearAudioBtn');
             const audioFileName = document.getElementById('audioFileName');
+            const audioStatusMessage = document.getElementById('audioStatusMessage');
 
             const missionOptionButtons = document.querySelectorAll('.mission-option-btn');
             const toastBar = document.getElementById('toastBar');
@@ -366,6 +384,7 @@
             const exitSleepBtn = document.getElementById('exitSleepBtn');
 
             const alarmOverlay = document.getElementById('alarmOverlay');
+            const alarmAudioSourceLabel = document.getElementById('alarmAudioSourceLabel');
             const codeMissionPanel = document.getElementById('codeMissionPanel');
             const missionCodeValue = document.getElementById('missionCodeValue');
             const missionCodeInput = document.getElementById('missionCodeInput');
@@ -375,6 +394,7 @@
             const tapMissionPanel = document.getElementById('tapMissionPanel');
             const missionTapCounter = document.getElementById('missionTapCounter');
             const missionTapBtn = document.getElementById('missionTapBtn');
+            const stopAlarmFallbackBtn = document.getElementById('stopAlarmFallbackBtn');
 
             // Populate Hour (1시 ~ 12시) and Minute (00분 ~ 59분) Selects, defaulting to 오전 7:00
             function initTimeSelects() {
@@ -395,7 +415,7 @@
                 periodSelect.value = 'AM';
             }
 
-            // Toast Notification Helper
+            // Toast & Status Helpers
             let toastTimer = null;
             function showToast(message) {
                 toastBar.textContent = message;
@@ -404,6 +424,13 @@
                 toastTimer = setTimeout(function () {
                     toastBar.classList.add('hidden');
                 }, 2600);
+            }
+
+            function setAudioStatus(msg, isError) {
+                audioStatusMessage.textContent = msg || '';
+                audioStatusMessage.className = isError
+                    ? 'text-[11px] text-rose-400 font-medium min-h-[16px]'
+                    : 'text-[11px] text-emerald-400 font-medium min-h-[16px]';
             }
 
             // AudioContext Unlock on First User Interaction
@@ -428,10 +455,37 @@
                 }
             }
 
+            // Unlock customAudioEl during user clicks so iOS Safari permits playback later
+            async function unlockCustomAudioElement() {
+                if (!customAudioUrl) return false;
+                const prevVolume = customAudioEl.volume;
+                const prevLoop = customAudioEl.loop;
+                try {
+                    customAudioEl.muted = true;
+                    customAudioEl.volume = 0;
+                    customAudioEl.loop = false;
+                    await customAudioEl.play();
+                    customAudioEl.pause();
+                    customAudioEl.currentTime = 0;
+                    customAudioEl.muted = false;
+                    customAudioEl.volume = prevVolume || 1;
+                    customAudioEl.loop = prevLoop;
+                    isCustomAudioUnlocked = true;
+                    setAudioStatus('iOS 오디오 재생 권한이 준비되었습니다.', false);
+                    return true;
+                } catch (err) {
+                    customAudioEl.muted = false;
+                    customAudioEl.volume = prevVolume || 1;
+                    customAudioEl.loop = prevLoop;
+                    return false;
+                }
+            }
+
             function unlockAudioOnce() {
                 ensureAudioContext();
-                document.removeEventListener('touchstart', unlockAudioOnce);
-                document.removeEventListener('click', unlockAudioOnce);
+                if (customAudioUrl && !isCustomAudioUnlocked && !isPreviewPlaying && !isAlarmRinging) {
+                    unlockCustomAudioElement();
+                }
             }
             document.addEventListener('touchstart', unlockAudioOnce, { passive: true });
             document.addEventListener('click', unlockAudioOnce, { passive: true });
@@ -577,48 +631,107 @@
                     osc.start(now + idx * 0.16);
                     osc.stop(now + idx * 0.16 + 0.16);
                 });
-                if (customAudioEl.src) {
-                    customAudioEl.play().then(function () {
-                        setTimeout(function () {
-                            if (!isAlarmRinging) {
-                                customAudioEl.pause();
-                                customAudioEl.currentTime = 0;
-                            }
-                        }, 650);
-                    }).catch(function () {});
+                if (customAudioUrl && !isPreviewPlaying && !isAlarmRinging) {
+                    unlockCustomAudioElement();
                 }
                 populateAudioOutputs();
                 showToast('이어폰 테스트 음을 재생했습니다.');
             });
 
-            // Custom Audio File Upload
+            // Preview Button State Helper
+            function syncPreviewButton() {
+                if (!customAudioUrl) {
+                    previewAudioBtn.disabled = true;
+                    previewAudioBtn.textContent = '미리 듣기';
+                    previewAudioBtn.className = 'py-2.5 px-3.5 rounded-xl bg-slate-800 border border-slate-700 text-slate-500 text-xs font-semibold transition disabled:cursor-not-allowed cursor-pointer';
+                    return;
+                }
+                previewAudioBtn.disabled = false;
+                if (isPreviewPlaying) {
+                    previewAudioBtn.textContent = '미리 듣기 중지';
+                    previewAudioBtn.className = 'py-2.5 px-3.5 rounded-xl bg-amber-500/20 border border-amber-400/50 text-amber-200 text-xs font-semibold transition cursor-pointer';
+                } else {
+                    previewAudioBtn.textContent = '미리 듣기';
+                    previewAudioBtn.className = 'py-2.5 px-3.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 text-xs font-semibold transition cursor-pointer';
+                }
+            }
+
+            // Custom Audio File Upload with Immediate load()
             audioFileInput.addEventListener('change', function (e) {
                 const file = e.target.files && e.target.files[0];
                 if (!file) return;
+
+                if (isPreviewPlaying) {
+                    customAudioEl.pause();
+                    isPreviewPlaying = false;
+                }
                 if (customAudioUrl) {
                     URL.revokeObjectURL(customAudioUrl);
                 }
+
                 customAudioUrl = URL.createObjectURL(file);
+                customAudioName = file.name;
+                isCustomAudioUnlocked = false;
+
+                customAudioEl.muted = false;
+                customAudioEl.volume = 1;
+                customAudioEl.loop = true;
                 customAudioEl.src = customAudioUrl;
                 customAudioEl.load();
+
                 if (selectedSinkId && typeof customAudioEl.setSinkId === 'function') {
                     customAudioEl.setSinkId(selectedSinkId).catch(function () {});
                 }
+
                 audioFileName.textContent = '사용자 파일: ' + file.name;
                 clearAudioBtn.classList.remove('hidden');
+                syncPreviewButton();
+                setAudioStatus('파일이 로드되었습니다. 미리 듣기 또는 예약을 눌러 iOS 재생을 준비하세요.', false);
                 showToast('오디오 파일이 등록되었습니다.');
+            });
+
+            previewAudioBtn.addEventListener('click', async function () {
+                if (!customAudioUrl) return;
+                if (isPreviewPlaying) {
+                    customAudioEl.pause();
+                    customAudioEl.currentTime = 0;
+                    isPreviewPlaying = false;
+                    syncPreviewButton();
+                    return;
+                }
+                try {
+                    customAudioEl.muted = false;
+                    customAudioEl.volume = 1;
+                    customAudioEl.loop = true;
+                    customAudioEl.currentTime = 0;
+                    await customAudioEl.play();
+                    isPreviewPlaying = true;
+                    isCustomAudioUnlocked = true;
+                    syncPreviewButton();
+                    setAudioStatus('미리 듣기 재생 중입니다.', false);
+                } catch (err) {
+                    isPreviewPlaying = false;
+                    syncPreviewButton();
+                    setAudioStatus('미리 듣기 재생에 실패했습니다. 지원되는 형식인지 확인해 주세요.', true);
+                }
             });
 
             clearAudioBtn.addEventListener('click', function () {
                 customAudioEl.pause();
                 customAudioEl.removeAttribute('src');
+                customAudioEl.load();
                 if (customAudioUrl) {
                     URL.revokeObjectURL(customAudioUrl);
                     customAudioUrl = null;
                 }
+                customAudioName = '';
+                isCustomAudioUnlocked = false;
+                isPreviewPlaying = false;
                 audioFileInput.value = '';
                 audioFileName.textContent = '기본음: 듀얼톤 전자음 (무한 반복)';
                 clearAudioBtn.classList.add('hidden');
+                syncPreviewButton();
+                setAudioStatus('기본 듀얼톤 전자음으로 되돌렸습니다.', false);
                 showToast('기본 전자음으로 되돌렸습니다.');
             });
 
@@ -680,7 +793,7 @@
                     return now.getTime() + mins * 60000;
                 }
                 const period = periodSelect.value;
-                let hour12 = parseInt(hourSelect.value, 10) || 7;
+                const hour12 = parseInt(hourSelect.value, 10) || 7;
                 const minute = parseInt(minuteSelect.value, 10) || 0;
                 let hour24 = hour12 % 12;
                 if (period === 'PM') hour24 += 12;
@@ -732,6 +845,13 @@
 
             armToggleBtn.addEventListener('click', function () {
                 if (!isArmed) {
+                    if (isPreviewPlaying) {
+                        customAudioEl.pause();
+                        customAudioEl.currentTime = 0;
+                        isPreviewPlaying = false;
+                        syncPreviewButton();
+                    }
+                    unlockCustomAudioElement();
                     targetTimestamp = computeTargetTimestamp();
                     isArmed = true;
                     startSilentLoop();
@@ -788,7 +908,7 @@
                 stopDualToneSiren();
                 let high = false;
                 const pulse = function () {
-                    if (!audioCtx) return;
+                    if (!audioCtx || !isAlarmRinging) return;
                     const now = audioCtx.currentTime;
                     const osc = audioCtx.createOscillator();
                     const gain = audioCtx.createGain();
@@ -829,7 +949,7 @@
                 return out;
             }
 
-            function triggerAlarm() {
+            async function triggerAlarm() {
                 if (isAlarmRinging) return;
                 isAlarmRinging = true;
                 isArmed = false;
@@ -842,13 +962,25 @@
 
                 alarmOverlay.style.display = 'flex';
 
-                if (customAudioEl.src) {
-                    customAudioEl.currentTime = 0;
-                    customAudioEl.play().catch(function () {
+                if (customAudioUrl) {
+                    try {
+                        customAudioEl.muted = false;
+                        customAudioEl.volume = 1;
+                        customAudioEl.loop = true;
+                        customAudioEl.currentTime = 0;
+                        await customAudioEl.play();
+                        isPreviewPlaying = false;
+                        syncPreviewButton();
+                        alarmAudioSourceLabel.textContent = '재생 중: ' + (customAudioName || '업로드된 오디오');
+                        setAudioStatus('업로드된 오디오가 재생 중입니다.', false);
+                    } catch (err) {
                         startDualToneSiren();
-                    });
+                        alarmAudioSourceLabel.textContent = '업로드 오디오 재생 실패 -> 듀얼톤 전자음으로 대체됨';
+                        setAudioStatus('iOS/브라우저 제한으로 파일 재생이 막혀 듀얼톤 전자음으로 대체되었습니다.', true);
+                    }
                 } else {
                     startDualToneSiren();
+                    alarmAudioSourceLabel.textContent = '재생 중: 기본 듀얼톤 전자음';
                 }
 
                 if (selectedMission === 'random') {
@@ -907,9 +1039,21 @@
                 }
             });
 
+            stopAlarmFallbackBtn.addEventListener('click', function () {
+                stopAlarmAudio();
+                alarmAudioSourceLabel.textContent = '소리가 일시 정지되었습니다. 알람을 끄려면 미션을 완료하세요.';
+            });
+
             // 5-Second Test Button
             test5SecBtn.addEventListener('click', function () {
                 ensureAudioContext();
+                if (isPreviewPlaying) {
+                    customAudioEl.pause();
+                    customAudioEl.currentTime = 0;
+                    isPreviewPlaying = false;
+                    syncPreviewButton();
+                }
+                unlockCustomAudioElement();
                 clearTimeout(testAlarmTimeout);
                 showToast('5초 뒤에 테스트 알람이 울립니다.');
                 testAlarmTimeout = setTimeout(function () {
